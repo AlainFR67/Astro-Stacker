@@ -152,3 +152,53 @@ def test_adjustments_deterministic():
     assert out1.shape == img.shape
     assert np.allclose(out1, out2, atol=1e-6), "les réglages ne sont pas déterministes"
     assert out1.max() <= 1.0 and out1.min() >= 0.0
+
+
+def test_raw_cr2_decode_and_stack():
+    """Test du décodage RAW avec un vrai fichier, si fourni via ASTROSTACK_RAW_SAMPLE."""
+    import os
+    import shutil
+
+    sample = os.environ.get("ASTROSTACK_RAW_SAMPLE", "")
+    if not sample or not Path(sample).exists():
+        import pytest
+
+        pytest.skip("ASTROSTACK_RAW_SAMPLE non défini : pas de fichier RAW de test")
+
+    from astrostack.io import list_images, load_image
+
+    with tempfile.TemporaryDirectory() as tmp:
+        lights = Path(tmp) / "lights"
+        lights.mkdir()
+        for i in range(3):
+            shutil.copy(sample, lights / f"IMG_{i:02d}.CR2")
+        assert len(list_images(lights)) == 3
+        frame = load_image(lights / "IMG_00.CR2")
+        assert frame.dtype == np.float32 and frame.ndim == 3 and frame.shape[2] == 3
+        stacked, report = stack_directory(lights)
+        assert len(report) == 3
+        stretched = auto_stretch(stacked)
+        bg, _ = background_stats(stretched)
+        assert abs(bg - 0.25) < 0.06
+
+
+def test_raw_without_decoder_gives_clear_error():
+    """Sans rawpy ni dcraw, le message indique comment installer un décodeur."""
+    import pytest
+
+    import astrostack.io as image_io
+
+    try:
+        import rawpy  # noqa: F401
+
+        pytest.skip("rawpy est installé : le repli dcraw n'est pas testé")
+    except ImportError:
+        pass
+
+    backup = image_io.shutil.which
+    image_io.shutil.which = lambda name: None
+    try:
+        with pytest.raises(IOError, match="pkg install libraw"):
+            image_io.load_image("inexistant.cr2")
+    finally:
+        image_io.shutil.which = backup

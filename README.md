@@ -24,7 +24,11 @@ résultat est calculé de façon déterministe à partir des poses originales.
 
 ```bash
 pip install -r requirements.txt
+pip install rawpy        # optionnel : lecture des RAW (CR2, NEF, ARW, DNG…)
 ```
+
+Sur Termux, le décodage RAW passe par LibRaw au lieu de rawpy :
+`pkg install libraw` (fournit `dcraw_emu`, utilisé automatiquement).
 
 ### Sur Android (Termux)
 
@@ -75,6 +79,9 @@ python -m astrostack stack ./lights -o lineaire.png --no-stretch   # image liné
 
 - Utilise des poses en **PNG ou TIFF** (16 bits si possible) ; le JPEG (8 bits,
   compressé avec pertes) limite ce que l'empilement peut révéler.
+- Formats d'entrée : **PNG, TIFF (16 bits), JPEG**, et les **RAW d'appareils photo**
+  (CR2/CR3 Canon, NEF Nikon, ARW Sony, DNG, RAF, ORF…) décodés en 16 bits
+  **linéaire** sans retouche automatique — idéal pour l'empilement.
 - 10 à 50 poses donnent déjà un gain de bruit visible (~√N).
 - L'application révèle ce qui est dans tes images : qualité du suivi, durée des
   poses et ISO restent déterminants.
