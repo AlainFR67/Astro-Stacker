@@ -108,3 +108,28 @@ def test_deadline_message_mentions_submission(monkeypatch, no_sleep, image_file)
     setup_router(monkeypatch, get_fn)
     with pytest.raises(ps.PlateSolveError, match="submission 42"):
         ps.solve_image(image_file, "key")
+
+
+def test_annotations_arrive_late(monkeypatch, no_sleep, image_file):
+    """Les annotations sont générées après le succès du job : on attend qu'elles arrivent."""
+    calls = {"n": 0}
+
+    def get_fn(url):
+        if url.endswith("/annotations/"):
+            calls["n"] += 1
+            if calls["n"] <= 2:
+                return {}
+            return {"objects": {"M31": [100, 200]}, "tags": [{"name": "M31"}]}
+        if "/submissions/" in url:
+            return {"jobs": [7]}
+        if url.endswith("/jobs/7"):
+            return {"status": "success"}
+        if url.endswith("/calibration/"):
+            return {"ra": 9.75, "dec": 41.5, "radius": 3.9, "pixscale": 6.75}
+        raise AssertionError(url)
+
+    setup_router(monkeypatch, get_fn)
+    result = ps.solve_image(image_file, "key")
+    assert calls["n"] == 3
+    assert "M31" in result.objects
+    assert result.tags == ["M31"]

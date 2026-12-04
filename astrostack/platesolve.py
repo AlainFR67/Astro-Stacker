@@ -159,13 +159,27 @@ def solve_image(image_path: str, api_key: str, progress=None) -> SolveResult:
 
     say("Lecture du résultat…")
     cal = _get_retry(s, f"{BASE}/jobs/{jobid}/calibration/")
-    ann = _get_retry(s, f"{BASE}/jobs/{jobid}/annotations/")
+
+    say("Recherche des objets catalogués…")
+    ann: dict = {}
+    for _ in range(12):
+        ann = _get_retry(s, f"{BASE}/jobs/{jobid}/annotations/") or {}
+        objects = ann.get("objects") or {}
+        tags = ann.get("tags") or []
+        if objects or tags:
+            break
+        time.sleep(5)
+
+    if isinstance(objects, dict):
+        obj_names = list(objects.keys())
+    else:
+        obj_names = list(objects)
     return SolveResult(
         ra=cal.get("ra"),
         dec=cal.get("dec"),
         radius=cal.get("radius"),
         pixscale=cal.get("pixscale"),
-        objects=list(ann.get("objects") or []),
-        tags=[t["name"] for t in (ann.get("tags") or []) if isinstance(t, dict) and t.get("name")],
+        objects=obj_names,
+        tags=[t["name"] for t in tags if isinstance(t, dict) and t.get("name")],
         job_id=jobid,
     )
