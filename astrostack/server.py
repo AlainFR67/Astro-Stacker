@@ -6,6 +6,7 @@ Usage : python -m astrostack serve
 from __future__ import annotations
 
 import base64
+import logging
 import threading
 import time
 import traceback
@@ -24,6 +25,16 @@ WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 PREVIEW_MAX = 1400
 
 app = Flask(__name__, static_folder=None)
+
+
+class _QuietPolling(logging.Filter):
+    """Le front-end sonde /api/status ~1×/s : ces lignes noient le journal."""
+
+    def filter(self, record):
+        return "/api/status" not in record.getMessage()
+
+
+logging.getLogger("werkzeug").addFilter(_QuietPolling())
 
 _state = {
     "linear": None,          # image empilée, avant étirement (float32 [0,1])
