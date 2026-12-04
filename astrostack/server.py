@@ -204,14 +204,21 @@ def api_export():
     out_path = Path(data.get("path", "")).expanduser()
     if not out_path.name:
         return jsonify(error="Chemin de sortie manquant"), 400
-    fmt = out_path.suffix.lower() or ".png"
+    fmt = out_path.suffix.lower()
+    if fmt not in (".png", ".jpg", ".jpeg", ".tif", ".tiff"):
+        return jsonify(error="Format non pris en charge (PNG, TIFF ou JPEG)"), 400
+    if not out_path.parent.is_dir():
+        return jsonify(error=f"Dossier de destination introuvable : {out_path.parent}"), 400
     p = _state["params"]
     full = apply_adjustments(_state["stretched"], p)
-    if fmt in (".tif", ".tiff"):
-        full_16 = (np.clip(full, 0, 1) * 65535).round().astype(np.uint16)
-        cv2.imwrite(str(out_path), full_16[:, :, ::-1])
-    else:
-        image_io.save_image(out_path, full)
+    try:
+        if fmt in (".tif", ".tiff"):
+            full_16 = (np.clip(full, 0, 1) * 65535).round().astype(np.uint16)
+            cv2.imwrite(str(out_path), full_16[:, :, ::-1])
+        else:
+            image_io.save_image(out_path, full)
+    except (OSError, cv2.error) as exc:
+        return jsonify(error=f"Écriture impossible : {exc}"), 500
     return jsonify(ok=True, path=str(out_path))
 
 

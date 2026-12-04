@@ -18,7 +18,15 @@ résultat est calculé de façon déterministe à partir des poses originales.
 5. **Réglages manuels** — curseurs en direct : exposition, gamma, contraste,
    ombres, hautes lumières, point noir, saturation, vibrance, température,
    teinte, netteté.
-6. **Export** — PNG/TIFF 16 bits ou JPEG 8 bits, pleine résolution.
+6. **Identification de l'objet** (optionnel) — le service [nova.astrometry.net](https://nova.astrometry.net)
+   compare les positions des étoiles de ta photo au **catalogue d'étoiles réel**
+   (mesures Gaia/Tycho) et en déduit la portion de ciel photographiée : coordonnées
+   AD/Dec, échelle et noms des objets visibles (M31, M42…). Il faut un compte
+   gratuit sur le site pour obtenir une **clé API**, à coller dans la section
+   « 3 · Identifier ». Nécessite internet ; l'image n'est envoyée qu'à ce service.
+7. **Export** — bouton « Exporter… » : un explorateur de dossiers permet de
+   choisir la destination, avec nom de fichier et format au choix
+   (PNG 16 bits, TIFF 16 bits ou JPEG 8 bits), pleine résolution.
 
 ## Installation
 
@@ -29,6 +37,8 @@ pip install rawpy        # optionnel : lecture des RAW (CR2, NEF, ARW, DNG…)
 
 Sur Termux, le décodage RAW passe par LibRaw au lieu de rawpy :
 `pkg install libraw` (fournit `dcraw_emu`, utilisé automatiquement).
+L'identification des objets nécessite internet et une clé API gratuite
+de nova.astrometry.net (section « 3 · Identifier » de l'interface).
 
 ### Sur Android (Termux)
 

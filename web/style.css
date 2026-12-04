@@ -197,3 +197,16 @@ button.browse { padding: 6px 12px; font-size: 15px; }
 .solve-result.hidden { display: none; }
 .solve-object { font-size: 14px; padding: 2px 0; }
 .coords { color: var(--muted); font-size: 12px; margin-top: 6px; font-variant-numeric: tabular-nums; }
+
+.export-body { padding: 14px; overflow-y: auto; }
+.export-body select {
+  width: 100%;
+  margin-top: 4px;
+  padding: 7px 9px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 13px;
+}
+.export-body input[readonly] { color: var(--muted); }

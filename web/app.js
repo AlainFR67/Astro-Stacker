@@ -161,17 +161,41 @@ async function resetOrAuto(endpoint) {
 }
 
 async function exportImage() {
-  const path = prompt("Chemin du fichier de sortie (.png = 16 bits, .jpg = 8 bits) :", "stacked.png");
-  if (!path) return;
-  const res = await fetch("/api/export", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ path }),
-  });
-  const data = await res.json();
-  if (data.ok) setStatus("Exporté : " + data.path);
-  if (data.error) setStatus(data.error, "error");
+  $("export-modal").classList.remove("hidden");
+  $("export-hint").textContent = "";
 }
+
+async function doExport() {
+  const dir = $("export-dir").value.trim();
+  const name = ($("export-name").value.trim() || "stacked").replace(/[\\/]/g, "_");
+  const fmt = $("export-format").value;
+  if (!dir) {
+    $("export-hint").textContent = "Choisis d'abord un dossier de destination.";
+    return;
+  }
+  $("export-go").disabled = true;
+  try {
+    const res = await fetch("/api/export", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ path: dir + "/" + name + fmt }),
+    });
+    const data = await res.json();
+    if (data.ok) {
+      setStatus("Exporté : " + data.path);
+      $("export-modal").classList.add("hidden");
+    } else {
+      $("export-hint").textContent = data.error || "Échec de l'export";
+    }
+  } catch (e) {
+    $("export-hint").textContent = "Serveur injoignable";
+  }
+  $("export-go").disabled = false;
+}
+
+$("export-close").addEventListener("click", () => $("export-modal").classList.add("hidden"));
+$("export-browse").addEventListener("click", () => openBrowser((p) => { $("export-dir").value = p; }));
+$("export-go").addEventListener("click", doExport);
 
 buildSliders();
 $("btn-stack").addEventListener("click", startStack);
@@ -179,7 +203,7 @@ $("btn-auto").addEventListener("click", () => resetOrAuto("/api/auto"));
 $("btn-reset").addEventListener("click", () => resetOrAuto("/api/reset"));
 $("btn-export").addEventListener("click", exportImage);
 
-let browseTarget = null;
+let browseCallback = null;
 let browsePath = null;
 let browseParent = null;
 
@@ -207,21 +231,21 @@ async function loadBrowse(path) {
   }
 }
 
-async function openBrowser(target) {
-  browseTarget = target;
+function openBrowser(callback) {
+  browseCallback = callback;
   $("browser").classList.remove("hidden");
-  await loadBrowse("");
+  loadBrowse("");
 }
 
 function selectFolder() {
-  if (browsePath && browseTarget) {
-    $(browseTarget).value = browsePath;
+  if (browsePath && browseCallback) {
+    browseCallback(browsePath);
     $("browser").classList.add("hidden");
   }
 }
 
 document.querySelectorAll("button.browse").forEach((btn) =>
-  btn.addEventListener("click", () => openBrowser(btn.dataset.target))
+  btn.addEventListener("click", () => openBrowser((p) => { $(btn.dataset.target).value = p; }))
 );
 $("browser-close").addEventListener("click", () => $("browser").classList.add("hidden"));
 $("browser-up").addEventListener("click", () => loadBrowse(browseParent || ""));
