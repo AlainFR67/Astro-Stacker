@@ -4,4 +4,4 @@ Pipeline 100 % déterministe : aucune IA générative, chaque pixel du résultat
 est calculé à partir des poses originales.
 """
 
-__version__ = "1.3.6"
+__version__ = "1.3.7"

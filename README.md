@@ -34,8 +34,8 @@ résultat est calculé de façon déterministe à partir des poses originales.
 
 Une application Android autonome (Python embarqué, aucun terminal requis) est
 téléchargeable ici :
-[`apk/AstroStacker-v1.3.6-arm64.apk`](apk/AstroStacker-v1.3.6-arm64.apk) — ou
-[lien de téléchargement direct](https://github.com/AlainFR67/Astro-Stacker/raw/main/apk/AstroStacker-v1.3.6-arm64.apk).
+[`apk/AstroStacker-v1.3.7-arm64.apk`](apk/AstroStacker-v1.3.7-arm64.apk) — ou
+[lien de téléchargement direct](https://github.com/AlainFR67/Astro-Stacker/raw/main/apk/AstroStacker-v1.3.7-arm64.apk).
 À partager telle quelle : installer (autoriser « Installer des apps
 inconnues » pour le navigateur/fichier), puis au premier lancement accorder la
 permission « Tous les fichiers » quand Android la demande. L'application

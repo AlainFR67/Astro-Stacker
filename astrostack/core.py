@@ -168,6 +168,7 @@ class Stacker:
         self.h, self.w, self.c = shape
         self.n_frames = n_frames
         self.k_sigma = k_sigma
+        Path(tempfile.gettempdir()).mkdir(parents=True, exist_ok=True)
         self._tmp = tempfile.NamedTemporaryFile(suffix=".dat", delete=False)
         self.store = np.memmap(self._tmp.name, dtype=np.uint16, mode="w+",
                                shape=(n_frames, self.h, self.w, self.c))
