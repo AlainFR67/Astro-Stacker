@@ -30,6 +30,18 @@ résultat est calculé de façon déterministe à partir des poses originales.
 
 ## Installation
 
+### Sur Android, sans Termux (APK)
+
+Une application Android autonome (Python embarqué, aucun terminal requis) est
+disponible dans les [Releases](https://github.com/AlainFR67/Astro-Stacker/releases) :
+télécharger `app-debug.apk`, l'installer (autoriser « Installer des apps
+inconnues » pour le navigateur/fichier), puis au premier lancement accorder la
+permission « Tous les fichiers » quand Android la demande. L'application
+démarre son serveur localement et ouvre l'interface toute seule, sur le port
+5001. L'export des images écrit dans le dossier choisi via l'explorateur.
+
+### Sur ordinateur (Python)
+
 ```bash
 pip install -r requirements.txt
 pip install rawpy        # optionnel : lecture des RAW (CR2, NEF, ARW, DNG…)
@@ -40,7 +52,7 @@ Sur Termux, le décodage RAW passe par LibRaw au lieu de rawpy :
 L'identification des objets nécessite internet et une clé API gratuite
 de nova.astrometry.net (section « 3 · Identifier » de l'interface).
 
-### Sur Android (Termux)
+### Sur Android avec Termux (alternative)
 
 ```bash
 pkg update
