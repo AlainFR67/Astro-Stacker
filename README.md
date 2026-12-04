@@ -108,7 +108,8 @@ python -m astrostack stack ./lights -o lineaire.png --no-stretch   # image liné
 - **`ModuleNotFoundError: No module named 'cv2'`** (ou numpy/scipy) → sur Termux,
   OpenCV est dans le dépôt **x11** : `pkg install x11-repo && pkg update && pkg install opencv opencv-python`.
   numpy/scipy viennent du dépôt principal : `pkg install python-numpy python-scipy`
-  (pas avec pip, qui n'a pas de paquets Android) et `pip install flask`.
+  (pas avec pip, qui n'a pas de paquets Android) et `pip install flask requests`.
+- **`No module named 'requests'`** lors de l'identification → `pip install requests`.
 - **Vérification rapide des dépendances** : `python -c "import cv2, numpy, scipy, flask; print('OK')"`.
 - **Page blanche ou sans style** → lance bien la commande depuis la racine du
   dépôt (le dossier qui contient `web/`).

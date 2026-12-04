@@ -245,6 +245,11 @@ def api_export():
 def _run_solve(api_key: str):
     try:
         from .platesolve import solve_image
+    except ModuleNotFoundError as exc:
+        missing = getattr(exc, "name", None) or "requests"
+        _set_solve(running=False, message="",
+                   error=f"Dépendance manquante : {missing}. Installe-la avec : pip install {missing}")
+        return
 
         import tempfile
         with tempfile.NamedTemporaryFile(suffix=".jpg", delete=False) as fh:
