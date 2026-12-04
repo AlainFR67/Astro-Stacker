@@ -30,7 +30,10 @@ pip install -r requirements.txt
 
 ```bash
 pkg update
-pkg install python git opencv-python python-numpy python-scipy
+pkg install python git python-numpy python-scipy
+pkg install x11-repo        # OpenCV vit dans le dépôt x11 de Termux
+pkg update
+pkg install opencv opencv-python
 pip install flask
 termux-setup-storage        # autorise l'accès à la galerie
 termux-wake-lock            # évite la mise en veille pendant l'empilement
@@ -86,7 +89,8 @@ python -m astrostack stack ./lights -o lineaire.png --no-stretch   # image liné
 - **« ERREUR : le port 5001 est déjà occupé »** → une autre application tourne
   déjà sur ce port. Essayez `python -m astrostack serve --port 5002`.
 - **`ModuleNotFoundError: No module named 'cv2'`** (ou numpy/scipy) → sur Termux,
-  installe-les via `pkg install opencv-python python-numpy python-scipy`
+  OpenCV est dans le dépôt **x11** : `pkg install x11-repo && pkg update && pkg install opencv opencv-python`.
+  numpy/scipy viennent du dépôt principal : `pkg install python-numpy python-scipy`
   (pas avec pip, qui n'a pas de paquets Android) et `pip install flask`.
 - **Vérification rapide des dépendances** : `python -c "import cv2, numpy, scipy, flask; print('OK')"`.
 - **Page blanche ou sans style** → lance bien la commande depuis la racine du
