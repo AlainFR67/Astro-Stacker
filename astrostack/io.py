@@ -55,6 +55,61 @@ def load_image(path: str | Path) -> np.ndarray:
     return arr[:, :, ::-1].copy()
 
 
+def _read_ppm(path: Path) -> np.ndarray | None:
+    """Lit un PPM (P6) 16 bits gros-boutisten en BGR float32, sans OpenCV."""
+    try:
+        with path.open("rb") as f:
+            if f.readline().strip() != b"P6":
+                return None
+            line = f.readline()
+            while line.startswith(b"#"):
+                line = f.readline()
+            width, height = map(int, line.split())
+            if int(f.readline()) != 65535:
+                return None
+            raw = f.read(width * height * 6)
+        if len(raw) < width * height * 6:
+            return None
+        data = np.frombuffer(raw, dtype=">u2").reshape(height, width, 3).astype(np.float32)
+        return data / 65535.0  # le PPM est déjà en RGB, convention de retour de _load_raw
+    except Exception:
+        return None
+
+
+def _decode_with_dcraw(exe: str, path: Path) -> tuple[np.ndarray | None, str]:
+    """Décode via dcraw : TIFF (lu par OpenCV) puis repli PPM brut. Retourne (image, diagnostic)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        work = tmp / path.name
+        shutil.copy(path, work)
+        for args, ext in ((["-T", "-4", "-o", "0"], ".tiff"), (["-4", "-o", "0"], ".ppm")):
+            result = subprocess.run(
+                [exe, *args, str(work)],
+                capture_output=True, text=True, cwd=str(tmp),
+            )
+            # dcraw ajoute l'extension à la fin du nom au lieu de remplacer celle du fichier
+            candidates = [Path(str(work) + ext), work.with_suffix(ext)]
+            candidates += sorted(tmp.glob("*" + ext))
+            out = next((c for c in candidates if c.exists() and c.stat().st_size > 0), None)
+            if out is None:
+                continue
+            if ext == ".tiff":
+                data = cv2.imread(str(out), cv2.IMREAD_UNCHANGED)
+                if data is not None:
+                    if data.ndim == 2:
+                        data = np.stack([data] * 3, axis=-1)
+                    arr = data.astype(np.float32)
+                    arr /= 65535.0 if data.dtype == np.uint16 else 255.0
+                    return arr[:, :, ::-1].copy(), ""
+            else:
+                ppm = _read_ppm(out)
+                if ppm is not None:
+                    return ppm, ""
+        files = sorted(p.name for p in tmp.iterdir())
+        detail = result.stderr.strip() or result.stdout.strip() or f"code {result.returncode}"
+        return None, f"{detail} ; fichiers produits : {files or 'aucun'}"
+
+
 def _load_raw(path: Path) -> np.ndarray:
     """Décode un RAW en linéaire 16 bits : rawpy d'abord, dcraw ensuite."""
     try:
@@ -76,26 +131,10 @@ def _load_raw(path: Path) -> np.ndarray:
 
     exe = os.environ.get("ASTROSTACK_DCRAW") or shutil.which("dcraw_emu") or shutil.which("dcraw")
     if exe:
-        with tempfile.TemporaryDirectory() as tmp:
-            work = Path(tmp) / path.name
-            shutil.copy(path, work)
-            result = subprocess.run(
-                [exe, "-T", "-4", "-o", "0", str(work)],
-                capture_output=True, text=True,
-            )
-            # dcraw ajoute ".tiff" à la fin du nom au lieu de remplacer l'extension
-            out = Path(str(work) + ".tiff")
-            if not out.exists():
-                out = work.with_suffix(".tiff")
-            data = cv2.imread(str(out), cv2.IMREAD_UNCHANGED) if out.exists() else None
-        if result.returncode != 0 or data is None:
-            detail = result.stderr.strip() or result.stdout.strip() or f"code {result.returncode}"
-            raise IOError(f"Décodage RAW impossible pour {path.name} : {detail[:200]}")
-        if data.ndim == 2:
-            data = np.stack([data] * 3, axis=-1)
-        arr = data.astype(np.float32)
-        arr /= 65535.0 if data.dtype == np.uint16 else 255.0
-        return arr[:, :, ::-1].copy()
+        arr, diag = _decode_with_dcraw(exe, path)
+        if arr is not None:
+            return arr
+        raise IOError(f"Décodage RAW impossible pour {path.name} : {diag[:200]}")
 
     raise IOError(
         f"Format RAW non pris en charge ({path.suffix}). Installe un décodeur : "
