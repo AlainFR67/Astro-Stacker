@@ -34,25 +34,56 @@ class PlateSolveError(Exception):
 
 
 def _post(session: requests.Session, url: str, data: dict) -> dict:
-    try:
-        r = session.post(url, data=data, timeout=60)
-    except requests.RequestException as exc:
-        raise PlateSolveError(f"Réseau injoignable ({exc.__class__.__name__})") from exc
-    try:
-        return r.json()
-    except ValueError as exc:
-        raise PlateSolveError(f"Réponse illisible du service ({r.status_code})") from exc
+    last = None
+    for _ in range(3):
+        try:
+            r = session.post(url, data=data, timeout=(10, 60))
+        except requests.RequestException as exc:
+            last = PlateSolveError(f"Réseau injoignable ({exc.__class__.__name__})")
+            time.sleep(2)
+            continue
+        try:
+            return r.json()
+        except ValueError:
+            snippet = (r.text or "")[:120].replace("\n", " ")
+            last = PlateSolveError(f"Réponse illisible du service ({r.status_code}) : {snippet!r}")
+            time.sleep(2)
+            continue
+    raise last
 
 
 def _get(session: requests.Session, url: str) -> dict:
     try:
-        r = session.get(url, timeout=60)
+        r = session.get(url, timeout=(10, 60))
+    except requests.RequestException as exc:
+        raise PlateSolveError(f"Réseau injoignable ({exc.__class__.__name__})") from exc
+    try:
+        return r.json()
+    except ValueError as exc:
+        snippet = (r.text or "")[:120].replace("\n", " ")
+        raise PlateSolveError(f"Réponse illisible du service ({r.status_code}) : {snippet!r}") from exc
+
+
+def _get(session: requests.Session, url: str) -> dict:
+    try:
+        r = session.get(url, timeout=(10, 60))
     except requests.RequestException as exc:
         raise PlateSolveError(f"Réseau injoignable ({exc.__class__.__name__})") from exc
     try:
         return r.json()
     except ValueError as exc:
         raise PlateSolveError(f"Réponse illisible du service ({r.status_code})") from exc
+
+
+def _get_retry(session: requests.Session, url: str, attempts: int = 4) -> dict:
+    last = None
+    for i in range(attempts):
+        try:
+            return _get(session, url)
+        except PlateSolveError as exc:
+            last = exc
+            time.sleep(3)
+    raise last
 
 
 def solve_image(image_path: str, api_key: str, progress=None) -> SolveResult:
@@ -96,12 +127,22 @@ def solve_image(image_path: str, api_key: str, progress=None) -> SolveResult:
     say("Résolution astrométrique en cours (1 à 3 min)…")
     jobid = None
     deadline = time.time() + TIMEOUT_SECONDS
+    net_failures = 0
     while time.time() < deadline:
-        sub = _get(s, f"{BASE}/submissions/{subid}")
-        jobs = sub.get("jobs") or []
-        if jobs:
-            jobid = jobs[0]
-            job = _get(s, f"{BASE}/jobs/{jobid}")
+        try:
+            sub = _get(s, f"{BASE}/submissions/{subid}")
+            job = None
+            jobs = sub.get("jobs") or []
+            if jobs:
+                jobid = jobs[0]
+                job = _get(s, f"{BASE}/jobs/{jobid}")
+        except PlateSolveError:
+            net_failures += 1
+            say(f"Réseau instable, nouvelle tentative ({net_failures})…")
+            time.sleep(POLL_SECONDS)
+            continue
+        net_failures = 0
+        if job is not None:
             status = job.get("status")
             if status == "success":
                 break
@@ -111,11 +152,14 @@ def solve_image(image_path: str, api_key: str, progress=None) -> SolveResult:
                     "ou un champ trop étroit pour ce service.")
         time.sleep(POLL_SECONDS)
     else:
-        raise PlateSolveError("Délai dépassé : le service n'a pas répondu à temps.")
+        raise PlateSolveError(
+            f"Délai dépassé (file d'attente longue ou réseau instable). "
+            f"La résolution continue peut-être sur le site : "
+            f"nova.astrometry.net, submission {subid}.")
 
     say("Lecture du résultat…")
-    cal = _get(s, f"{BASE}/jobs/{jobid}/calibration/")
-    ann = _get(s, f"{BASE}/jobs/{jobid}/annotations/")
+    cal = _get_retry(s, f"{BASE}/jobs/{jobid}/calibration/")
+    ann = _get_retry(s, f"{BASE}/jobs/{jobid}/annotations/")
     return SolveResult(
         ra=cal.get("ra"),
         dec=cal.get("dec"),
