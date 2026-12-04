@@ -42,6 +42,7 @@ _state = {
     "params": Params(),
     "job": {"running": False, "pct": 0, "message": "", "error": None, "report": [],
             "updated_at": None, "phase_started": None},
+    "solve": {"running": False, "message": "", "error": None, "result": None},
 }
 _lock = threading.Lock()
 
@@ -49,6 +50,11 @@ _lock = threading.Lock()
 def _set_job(**kw):
     with _lock:
         _state["job"].update(kw)
+
+
+def _set_solve(**kw):
+    with _lock:
+        _state["solve"].update(kw)
 
 
 def _preview_jpeg(img: np.ndarray, quality: int = 88) -> str:
@@ -207,6 +213,45 @@ def api_export():
     else:
         image_io.save_image(out_path, full)
     return jsonify(ok=True, path=str(out_path))
+
+
+def _run_solve(api_key: str):
+    try:
+        from .platesolve import solve_image
+
+        import tempfile
+        with tempfile.NamedTemporaryFile(suffix=".jpg", delete=False) as fh:
+            preview_path = fh.name
+        image_io.save_image(preview_path, _state["stretched"])
+        result = solve_image(
+            preview_path, api_key,
+            progress=lambda msg: _set_solve(message=msg),
+        )
+        Path(preview_path).unlink(missing_ok=True)
+        _set_solve(running=False, message="Identifié", result=result.__dict__)
+    except Exception as exc:  # noqa: BLE001
+        traceback.print_exc()
+        _set_solve(running=False, message="", error=str(exc))
+
+
+@app.post("/api/identify")
+def api_identify():
+    if _state["stretched"] is None:
+        return jsonify(error="Aucune image empilée"), 400
+    api_key = (request.get_json(force=True).get("api_key") or "").strip()
+    if not api_key:
+        return jsonify(error="Clé API manquante (nova.astrometry.net)"), 400
+    if _state["solve"]["running"]:
+        return jsonify(error="Une identification est déjà en cours"), 409
+    _set_solve(running=True, message="Démarrage…", error=None, result=None)
+    threading.Thread(target=_run_solve, args=(api_key,), daemon=True).start()
+    return jsonify(ok=True)
+
+
+@app.get("/api/identify/status")
+def api_identify_status():
+    with _lock:
+        return jsonify(_state["solve"])
 
 
 def main(port: int = 5001) -> None:

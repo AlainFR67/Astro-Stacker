@@ -49,6 +49,22 @@
       <div id="sliders"></div>
       <button id="btn-export" class="primary">Exporter…</button>
     </section>
+
+    <section id="identify-panel" class="disabled">
+      <h2>3 · Identifier l'objet</h2>
+      <label>Clé API nova.astrometry.net
+        <div class="path-row">
+          <input type="password" id="api-key" placeholder="clé du compte gratuit">
+          <a class="hint-link" href="http://nova.astrometry.net/api_help" target="_blank">?</a>
+        </div>
+      </label>
+      <button id="btn-identify">Identifier</button>
+      <p id="solve-message" class="hint"></p>
+      <div id="solve-result" class="solve-result hidden">
+        <div id="solve-objects"></div>
+        <div id="solve-coords" class="coords"></div>
+      </div>
+    </section>
   </aside>
 
   <div id="viewer">

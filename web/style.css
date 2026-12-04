@@ -178,3 +178,22 @@ button.browse { padding: 6px 12px; font-size: 15px; }
   padding: 12px 14px;
   border-top: 1px solid var(--border);
 }
+
+.hint-link {
+  color: var(--muted);
+  text-decoration: none;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 11px;
+  align-self: center;
+}
+.solve-result {
+  margin-top: 10px;
+  padding: 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.solve-result.hidden { display: none; }
+.solve-object { font-size: 14px; padding: 2px 0; }
+.coords { color: var(--muted); font-size: 12px; margin-top: 6px; font-variant-numeric: tabular-nums; }

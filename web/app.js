@@ -143,6 +143,7 @@ async function pollStatus() {
     $("btn-stack").disabled = false;
     setStatus("Prêt — réglez puis exportez");
     $("adjust-panel").classList.remove("disabled");
+    $("identify-panel").classList.remove("disabled");
     for (const r of job.report || []) {
       const li = document.createElement("li");
       li.textContent = `${r.file} · ${r.matches} étoiles (${r.method})`;
@@ -225,3 +226,67 @@ document.querySelectorAll("button.browse").forEach((btn) =>
 $("browser-close").addEventListener("click", () => $("browser").classList.add("hidden"));
 $("browser-up").addEventListener("click", () => loadBrowse(browseParent || ""));
 $("browser-select").addEventListener("click", selectFolder);
+
+const IDENTIFY_KEY_STORAGE = "astrostack_api_key";
+
+async function identify() {
+  const key = $("api-key").value.trim();
+  if (!key) { setStatus("Indique ta clé API nova.astrometry.net", "error"); return; }
+  localStorage.setItem(IDENTIFY_KEY_STORAGE, key);
+  $("btn-identify").disabled = true;
+  $("solve-result").classList.add("hidden");
+  const res = await fetch("/api/identify", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ api_key: key }),
+  });
+  const data = await res.json();
+  if (data.error) {
+    $("btn-identify").disabled = false;
+    setStatus(data.error, "error");
+    return;
+  }
+  pollIdentify();
+}
+
+let identifyTimer = null;
+
+function pollIdentify() {
+  identifyTimer = setInterval(async () => {
+    const res = await fetch("/api/identify/status");
+    const solve = await res.json();
+    $("solve-message").textContent = solve.error
+      ? ("Erreur : " + solve.error)
+      : (solve.message || "");
+    if (!solve.running) {
+      clearInterval(identifyTimer);
+      $("btn-identify").disabled = false;
+      if (solve.result) showSolveResult(solve.result);
+    }
+  }, 2000);
+}
+
+function showSolveResult(r) {
+  const objects = r.objects && r.objects.length ? r.objects : r.tags;
+  const box = $("solve-objects");
+  box.innerHTML = "";
+  if (objects && objects.length) {
+    for (const name of objects) {
+      const div = document.createElement("div");
+      div.className = "solve-object";
+      div.textContent = "★ " + name;
+      box.appendChild(div);
+    }
+  } else {
+    box.innerHTML = '<div class="solve-object">Champ identifié, mais aucun objet catalogué célèbre dans la zone</div>';
+  }
+  const dec = r.dec !== null && r.dec !== undefined ? r.dec.toFixed(4) : "?";
+  const ra = r.ra !== null && r.ra !== undefined ? r.ra.toFixed(4) : "?";
+  const scale = r.pixscale ? r.pixscale.toFixed(2) + "″/px" : "?";
+  $("solve-coords").textContent = `AD ${ra}° · Dec ${dec}° · échelle ${scale}`;
+  $("solve-result").classList.remove("hidden");
+}
+
+$("btn-identify").addEventListener("click", identify);
+const savedKey = localStorage.getItem(IDENTIFY_KEY_STORAGE);
+if (savedKey) $("api-key").value = savedKey;

@@ -4,3 +4,4 @@ scipy>=1.11
 # rawpy (optionnel) : lecture des RAW (CR2, NEF, ARW, DNG) sur ordinateur
 # rawpy
 Flask>=3.0
+requests>=2.31
