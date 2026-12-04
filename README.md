@@ -33,8 +33,10 @@ résultat est calculé de façon déterministe à partir des poses originales.
 ### Sur Android, sans Termux (APK)
 
 Une application Android autonome (Python embarqué, aucun terminal requis) est
-disponible dans les [Releases](https://github.com/AlainFR67/Astro-Stacker/releases) :
-télécharger `app-debug.apk`, l'installer (autoriser « Installer des apps
+téléchargeable ici :
+[`apk/AstroStacker-v1.3.1-arm64.apk`](apk/AstroStacker-v1.3.1-arm64.apk) — ou
+[lien de téléchargement direct](https://github.com/AlainFR67/Astro-Stacker/raw/main/apk/AstroStacker-v1.3.1-arm64.apk).
+À partager telle quelle : installer (autoriser « Installer des apps
 inconnues » pour le navigateur/fichier), puis au premier lancement accorder la
 permission « Tous les fichiers » quand Android la demande. L'application
 démarre son serveur localement et ouvre l'interface toute seule, sur le port
