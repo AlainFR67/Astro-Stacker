@@ -31,13 +31,12 @@ def cmd_stack(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    if argv and argv[0] == "serve":
-        from .server import main as serve_main
-        serve_main()
-        return 0
-
     parser = argparse.ArgumentParser(prog="astrostack", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
+
+    p_serve = sub.add_parser("serve", help="interface web locale")
+    p_serve.add_argument("--port", type=int, default=5001,
+                         help="port du serveur (5001 par défaut ; Video2audio utilise 5000)")
 
     p_stack = sub.add_parser("stack", help="empiler un dossier de poses")
     p_stack.add_argument("lights", help="dossier contenant les poses (lights)")
@@ -49,6 +48,10 @@ def main(argv: list[str] | None = None) -> int:
     p_stack.set_defaults(func=cmd_stack)
 
     args = parser.parse_args(argv)
+    if args.command == "serve":
+        from .server import main as serve_main
+        serve_main(port=args.port)
+        return 0
     return args.func(args)
 
 

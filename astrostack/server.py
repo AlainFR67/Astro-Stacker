@@ -153,9 +153,9 @@ def api_export():
     return jsonify(ok=True, path=str(out_path))
 
 
-def main() -> None:
-    print("AstroStack : http://127.0.0.1:5000  (Ctrl+C pour arrêter)")
-    app.run(host="127.0.0.1", port=5000, debug=False)
+def main(port: int = 5001) -> None:
+    print(f"AstroStack : http://127.0.0.1:{port}  (Ctrl+C pour arrêter)")
+    app.run(host="127.0.0.1", port=port, debug=False)
 
 
 if __name__ == "__main__":

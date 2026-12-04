@@ -26,24 +26,6 @@ résultat est calculé de façon déterministe à partir des poses originales.
 pip install -r requirements.txt
 ```
 
-### Sur Android (Termux)
-
-```bash
-pkg update
-pkg install python git opencv-python python-numpy python-scipy
-pip install flask
-termux-setup-storage        # autorise l'accès à la galerie
-termux-wake-lock            # évite la mise en veille pendant l'empilement
-git clone https://github.com/AlainFR67/Astro-Stacker.git
-cd Astro-Stacker
-python -m astrostack serve
-```
-
-Ouvre ensuite http://127.0.0.1:5000 dans le navigateur du téléphone. Les photos
-du téléphone sont accessibles sous `/storage/emulated/0/DCIM/…`. Les photos
-téléphone sont en JPEG 8 bits : ça fonctionne, mais un import en TIFF/PNG 16 bits
-donne de meilleurs résultats.
-
 ## Utilisation
 
 ### Interface web (recommandée)
@@ -52,9 +34,13 @@ donne de meilleurs résultats.
 python -m astrostack serve
 ```
 
-Ouvre http://127.0.0.1:5000 — indique le dossier de tes poses (lights), les
+Ouvre **http://127.0.0.1:5001** — indique le dossier de tes poses (lights), les
 dossiers darks/flats si tu en as, clique **Empiler**, puis ajuste les curseurs
 et exporte le résultat.
+
+Le port par défaut est **5001** pour ne pas entrer en conflit avec Video2audio
+(qui utilise le 5000) : les deux applications peuvent tourner en même temps.
+Pour changer : `python -m astrostack serve --port 5002`.
 
 ### Ligne de commande
 
