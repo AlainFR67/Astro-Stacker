@@ -17,6 +17,7 @@ import numpy as np
 from flask import Flask, jsonify, request, send_from_directory
 
 from . import io as image_io
+from . import __version__
 from .adjust import Params, apply_adjustments, auto_stretch
 from .core import stack_directory
 from .io import list_images
@@ -116,7 +117,8 @@ def _run_stack(lights: str, darks: str | None, flats: str | None):
 
 @app.get("/")
 def index():
-    return send_from_directory(WEB_DIR, "index.html")
+    html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
+    return html.replace("{{VERSION}}", __version__)
 
 
 @app.get("/<path:filename>")
@@ -299,7 +301,7 @@ def api_identify_status():
 
 
 def main(port: int = 5001) -> None:
-    print(f"AstroStack : http://127.0.0.1:{port}  (Ctrl+C pour arrêter)")
+    print(f"AstroStack v{__version__} : http://127.0.0.1:{port}  (Ctrl+C pour arrêter)")
     try:
         app.run(host="127.0.0.1", port=port, debug=False)
     except OSError as exc:

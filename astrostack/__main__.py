@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import sys
 
+from . import __version__
 from .adjust import auto_stretch
 from .core import stack_directory
 from .io import save_image
@@ -32,6 +33,8 @@ def cmd_stack(args: argparse.Namespace) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="astrostack", description=__doc__)
+    parser.add_argument("--version", action="version",
+                        version=f"astrostack {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_serve = sub.add_parser("serve", help="interface web locale")

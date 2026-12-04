@@ -26,6 +26,7 @@ header {
 }
 
 header h1 { font-size: 18px; margin: 0; }
+.version { font-size: 12px; color: var(--muted, #8fa3b8); font-weight: normal; margin-left: 4px; }
 .status { color: var(--muted); font-size: 13px; }
 .status.busy { color: #d29922; }
 .status.error { color: #f85149; }
