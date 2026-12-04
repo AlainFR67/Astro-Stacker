@@ -17,7 +17,7 @@ résultat est calculé de façon déterministe à partir des poses originales.
    étirement asinh calibré pour amener le fond à la luminosité cible.
 5. **Réglages manuels** — curseurs en direct : exposition, gamma, contraste,
    ombres, hautes lumières, point noir, saturation, vibrance, température,
-   teinte, netteté.
+   teinte, réduction du bruit (non-local means), bruit coloré, netteté.
 6. **Identification de l'objet** (optionnel) — le service [nova.astrometry.net](https://nova.astrometry.net)
    compare les positions des étoiles de ta photo au **catalogue d'étoiles réel**
    (mesures Gaia/Tycho) et en déduit la portion de ciel photographiée : coordonnées

@@ -202,3 +202,30 @@ def test_raw_without_decoder_gives_clear_error():
             image_io.load_image("inexistant.cr2")
     finally:
         image_io.shutil.which = backup
+
+
+def test_denoise_reduces_noise_preserves_luma():
+    """Le filtre réduit le bruit haute fréquence sans changer la luminance moyenne."""
+    rng = np.random.default_rng(11)
+    base = np.tile(np.linspace(0.2, 0.5, 200, dtype=np.float32), (200, 1))[..., None]
+    img = np.repeat(base, 3, axis=2)
+    noise = rng.normal(0.0, 0.05, img.shape).astype(np.float32)
+    noisy = np.clip(img + noise, 0.0, 1.0)
+
+    p = Params()
+    p.denoise = 0.7
+    p.denoise_color = 0.7
+    out = apply_adjustments(noisy, p)
+
+    def hf_std(a):
+        blur = cv2.GaussianBlur(a, (0, 0), 1.0)
+        return float((a - blur).std())
+
+    assert hf_std(out) < hf_std(noisy) * 0.7
+    luma_in = cv2.cvtColor(noisy, cv2.COLOR_RGB2GRAY).mean()
+    luma_out = cv2.cvtColor(out, cv2.COLOR_RGB2GRAY).mean()
+    assert abs(luma_out - luma_in) < 0.02
+    assert np.array_equal(out, apply_adjustments(noisy, p))
+
+    off = apply_adjustments(noisy, Params())
+    assert np.array_equal(off, np.clip(noisy, 0.0, 1.0))

@@ -30,6 +30,8 @@ class Params:
     vibrance: float = 0.0
     temperature: float = 0.0
     tint: float = 0.0
+    denoise: float = 0.0
+    denoise_color: float = 0.0
     sharpen: float = 0.0
 
     def to_dict(self) -> dict:
@@ -105,9 +107,30 @@ def _s_curve(x: np.ndarray, amount: float) -> np.ndarray:
     return np.clip(x + t * (x - 0.5) * (1.0 - np.abs(2.0 * x - 1.0)), 0.0, 1.0)
 
 
+def _denoise(out: np.ndarray, p: Params) -> np.ndarray:
+    """Réduction de bruit déterministe : non-local means sur la luminance,
+    lissage gaussien des différences de couleur (bruit chromatique)."""
+    luma = cv2.cvtColor(out, cv2.COLOR_RGB2GRAY)
+    if p.denoise > 0.0:
+        h = 1.0 + 9.0 * p.denoise
+        side = max(out.shape[:2])
+        search = 21 if side >= 1500 else 11
+        u8 = (np.clip(luma, 0.0, 1.0) * 255.0).round().astype(np.uint8)
+        den = cv2.fastNlMeansDenoising(u8, None, h, 7, search).astype(np.float32) / 255.0
+        out = out + (den - luma)[..., None]
+        luma = den
+    if p.denoise_color > 0.0:
+        chroma = cv2.GaussianBlur(out - luma[..., None], (0, 0), 0.5 + 3.0 * p.denoise_color)
+        out = luma[..., None] + chroma
+    return out
+
+
 def apply_adjustments(img: np.ndarray, p: Params) -> np.ndarray:
     """Applique les réglages manuels à une image étirée ([0, 1])."""
     out = np.clip(img.astype(np.float32), 0.0, 1.0)
+
+    if p.denoise > 0.0 or p.denoise_color > 0.0:
+        out = _denoise(out, p)
 
     if p.temperature != 0.0 or p.tint != 0.0:
         gains = np.array([1.0 + 0.25 * p.temperature,

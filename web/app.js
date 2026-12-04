@@ -11,6 +11,8 @@ const SLIDERS = [
   { key: "vibrance",     label: "Vibrance",         min: 0,    max: 1,    step: 0.01, def: 0.0 },
   { key: "temperature",  label: "Température",      min: -1,   max: 1,    step: 0.01, def: 0.0 },
   { key: "tint",         label: "Teinte",           min: -1,   max: 1,    step: 0.01, def: 0.0 },
+  { key: "denoise",       label: "Réduction du bruit", min: 0,    max: 1,    step: 0.05, def: 0.0 },
+  { key: "denoise_color", label: "Bruit coloré",      min: 0,    max: 1,    step: 0.05, def: 0.0 },
   { key: "sharpen",      label: "Netteté",          min: 0,    max: 1,    step: 0.01, def: 0.0 },
 ];
 
