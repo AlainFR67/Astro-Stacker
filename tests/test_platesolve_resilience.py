@@ -133,7 +133,7 @@ def test_annotations_arrive_late(monkeypatch, no_sleep, image_file):
     setup_router(monkeypatch, get_fn)
     result = ps.solve_image(image_file, "key")
     assert calls["n"] == 3
-    assert result.objects == ["NGC 224", "M31"]
+    assert result.objects == ["M31 (NGC 224)"]
     assert result.tags == ["NGC 224", "M31"]
 
 
@@ -157,5 +157,31 @@ def test_stellar_catalog_filtered_from_annotations(monkeypatch, no_sleep, image_
 
     setup_router(monkeypatch, get_fn)
     result = ps.solve_image(image_file, "key")
-    assert result.objects == ["NGC 224", "M31", "IC 10"]
+    assert result.objects == ["M31 (NGC 224)", "IC 10"]
     assert "HD 1234" not in result.tags or True
+
+
+def test_messier_aliases_and_famous_first(monkeypatch, no_sleep, image_file):
+    """NGC 224/221/205 sont affichés avec leur nom Messier, en tête de liste."""
+    def get_fn(url):
+        if url.endswith("/annotations/"):
+            return {"annotations": [
+                {"type": "ngc", "names": ["NGC 206"], "radius": 0.0},
+                {"type": "ngc", "names": ["NGC 205"], "radius": 0.0},
+                {"type": "ngc", "names": ["NGC 221"], "radius": 0.0},
+                {"type": "ngc", "names": ["NGC 224"], "radius": 0.0},
+                {"type": "hd", "names": ["HD 9999"], "radius": 0.0},
+            ]}
+        if "/submissions/" in url:
+            return {"jobs": [7]}
+        if url.endswith("/jobs/7"):
+            return {"status": "success"}
+        if url.endswith("/calibration/"):
+            return {"ra": 10.6, "dec": 41.2, "radius": 3.9, "pixscale": 6.75}
+        raise AssertionError(url)
+
+    setup_router(monkeypatch, get_fn)
+    result = ps.solve_image(image_file, "key")
+    assert result.objects[:3] == ["M110 (NGC 205)", "M32 (NGC 221)", "M31 (NGC 224)"]
+    assert "NGC 206" in result.objects
+    assert all(not o.startswith("HD") for o in result.objects)

@@ -8,6 +8,7 @@ du centre du champ et les objets célestes qu'il contient. Rien n'est inventé.
 from __future__ import annotations
 
 import json
+import re
 import time
 from dataclasses import dataclass, field
 
@@ -183,13 +184,13 @@ def solve_image(image_path: str, api_key: str, progress=None) -> SolveResult:
                     out.append(n)
         return out
 
-    obj_names = names_from(items, skip_stellar=True)
+    obj_names = _display_names(names_from(items, skip_stellar=True))
     if not obj_names:
-        obj_names = names_from(items, skip_stellar=False)[:10]
+        obj_names = _display_names(names_from(items, skip_stellar=False)[:10])
     if not obj_names:
         try:
             info = _get_retry(s, f"{BASE}/jobs/{jobid}/info/")
-            obj_names = list(info.get("objects_in_field") or [])[:10]
+            obj_names = _display_names(list(info.get("objects_in_field") or [])[:10])
         except PlateSolveError:
             pass
 
@@ -204,3 +205,45 @@ def solve_image(image_path: str, api_key: str, progress=None) -> SolveResult:
         tags=tags,
         job_id=jobid,
     )
+
+
+# Correspondance standard NGC/IC -> Messier (pour un affichage familier).
+_MESSIER = {
+    1952: "M1", 7089: "M2", 5272: "M3", 6121: "M4", 5904: "M5", 6405: "M6",
+    6475: "M7", 6523: "M8", 6333: "M9", 6254: "M10", 6705: "M11", 6218: "M12",
+    6205: "M13", 6402: "M14", 7078: "M15", 6611: "M16", 6618: "M17",
+    6613: "M18", 6273: "M19", 6514: "M20", 6531: "M21", 6656: "M22",
+    6494: "M23", 6694: "M26", 6853: "M27", 6626: "M28", 6913: "M29",
+    7099: "M30", 224: "M31", 221: "M32", 598: "M33", 1039: "M34", 2168: "M35",
+    1960: "M36", 2099: "M37", 1912: "M38", 7092: "M39", 2287: "M41",
+    1976: "M42", 1982: "M43", 2632: "M44", 2437: "M46", 2422: "M47",
+    2548: "M48", 4472: "M49", 2323: "M50", 5194: "M51", 7654: "M52",
+    5024: "M53", 6715: "M54", 6809: "M55", 6779: "M56", 6720: "M57",
+    4579: "M58", 4621: "M59", 4649: "M60", 4303: "M61", 6266: "M62",
+    5055: "M63", 4826: "M64", 3623: "M65", 3627: "M66", 2682: "M67",
+    4590: "M68", 6637: "M69", 6681: "M70", 6838: "M71", 6981: "M72",
+    628: "M74", 6864: "M75", 650: "M76", 1068: "M77", 2068: "M78",
+    1904: "M79", 6093: "M80", 3031: "M81", 3034: "M82", 5236: "M83",
+    4374: "M84", 4382: "M85", 4406: "M86", 4486: "M87", 4501: "M88",
+    4552: "M89", 4569: "M90", 4548: "M91", 6341: "M92", 2447: "M93",
+    4736: "M94", 3351: "M95", 3368: "M96", 3587: "M97", 4192: "M98",
+    4254: "M99", 4321: "M100", 5457: "M101", 5866: "M102", 581: "M103",
+    4594: "M104", 3379: "M105", 4258: "M106", 6171: "M107", 3556: "M108",
+    3992: "M109", 205: "M110", 4725: "M25",
+}
+
+
+def _display_names(names: list[str]) -> list[str]:
+    """Ajoute l'alias Messier aux désignations NGC/IC, célèbres en premier."""
+    out: list[str] = []
+    for n in names:
+        label = n.strip()
+        m = re.match(r"(?:NGC|IC)\s*(\d+)$", label, re.IGNORECASE)
+        alias = _MESSIER.get(int(m.group(1))) if m else None
+        if alias:
+            label = f"{alias} ({label})"
+        if label in out or any(o.startswith(label + " (") for o in out):
+            continue
+        out.append(label)
+    famous = [x for x in out if re.match(r"M\d+\s*\(", x)]
+    return famous + [x for x in out if x not in famous]
