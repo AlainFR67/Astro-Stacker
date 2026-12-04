@@ -1,0 +1,153 @@
+"use strict";
+
+const SLIDERS = [
+  { key: "exposure",     label: "Exposition",       min: 0.25, max: 4,    step: 0.01, def: 1.0 },
+  { key: "gamma",        label: "Gamma",            min: 0.4,  max: 2.5,  step: 0.01, def: 1.0 },
+  { key: "contrast",     label: "Contraste",        min: -1,   max: 1,    step: 0.01, def: 0.0 },
+  { key: "shadows",      label: "Ombres",           min: -0.5, max: 1,    step: 0.01, def: 0.0 },
+  { key: "highlights",   label: "Hautes lumières",  min: -1,   max: 0.5,  step: 0.01, def: 0.0 },
+  { key: "black_point",  label: "Point noir",       min: 0,    max: 0.3,  step: 0.005, def: 0.0 },
+  { key: "saturation",   label: "Saturation",       min: 0,    max: 2,    step: 0.01, def: 1.0 },
+  { key: "vibrance",     label: "Vibrance",         min: 0,    max: 1,    step: 0.01, def: 0.0 },
+  { key: "temperature",  label: "Température",      min: -1,   max: 1,    step: 0.01, def: 0.0 },
+  { key: "tint",         label: "Teinte",           min: -1,   max: 1,    step: 0.01, def: 0.0 },
+  { key: "sharpen",      label: "Netteté",          min: 0,    max: 1,    step: 0.01, def: 0.0 },
+];
+
+const $ = (id) => document.getElementById(id);
+const params = {};
+let pollTimer = null;
+let adjustTimer = null;
+
+function setStatus(text, cls) {
+  const el = $("status");
+  el.textContent = text;
+  el.className = "status" + (cls ? " " + cls : "");
+}
+
+function buildSliders() {
+  const box = $("sliders");
+  for (const s of SLIDERS) {
+    params[s.key] = s.def;
+    const row = document.createElement("div");
+    row.className = "slider-row";
+    row.innerHTML = `
+      <div class="head"><span>${s.label}</span><span class="value" id="val-${s.key}">${s.def}</span></div>
+      <input type="range" id="sl-${s.key}" min="${s.min}" max="${s.max}" step="${s.step}" value="${s.def}">`;
+    box.appendChild(row);
+    row.querySelector("input").addEventListener("input", (e) => {
+      params[s.key] = parseFloat(e.target.value);
+      $("val-" + s.key).textContent = e.target.value;
+      scheduleAdjust();
+    });
+  }
+}
+
+function setSliders(values) {
+  for (const s of SLIDERS) {
+    const v = values[s.key] !== undefined ? values[s.key] : s.def;
+    params[s.key] = v;
+    $("sl-" + s.key).value = v;
+    $("val-" + s.key).textContent = v;
+  }
+}
+
+function scheduleAdjust() {
+  clearTimeout(adjustTimer);
+  adjustTimer = setTimeout(sendAdjust, 150);
+}
+
+async function sendAdjust() {
+  try {
+    const res = await fetch("/api/adjust", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(params),
+    });
+    const data = await res.json();
+    if (data.preview) showPreview(data.preview);
+    if (data.error) setStatus(data.error, "error");
+  } catch (e) {
+    setStatus("Serveur injoignable", "error");
+  }
+}
+
+function showPreview(dataUrl) {
+  $("preview").src = dataUrl;
+  $("viewer").classList.add("loaded");
+}
+
+async function startStack() {
+  const lights = $("lights").value.trim();
+  if (!lights) { setStatus("Indique le dossier des poses", "error"); return; }
+  $("btn-stack").disabled = true;
+  $("report").innerHTML = "";
+  setStatus("Empilement en cours…", "busy");
+  const res = await fetch("/api/stack", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      lights,
+      darks: $("darks").value.trim() || null,
+      flats: $("flats").value.trim() || null,
+    }),
+  });
+  const data = await res.json();
+  if (data.error) {
+    setStatus(data.error, "error");
+    $("btn-stack").disabled = false;
+    return;
+  }
+  pollTimer = setInterval(pollStatus, 800);
+}
+
+async function pollStatus() {
+  const res = await fetch("/api/status");
+  const job = await res.json();
+  $("progress-bar").style.width = job.pct + "%";
+  $("job-message").textContent = job.message || "";
+  if (job.error) {
+    clearInterval(pollTimer);
+    $("btn-stack").disabled = false;
+    setStatus("Erreur : " + job.error, "error");
+    return;
+  }
+  if (!job.running && job.pct === 100) {
+    clearInterval(pollTimer);
+    $("btn-stack").disabled = false;
+    setStatus("Prêt — réglez puis exportez");
+    $("adjust-panel").classList.remove("disabled");
+    for (const r of job.report || []) {
+      const li = document.createElement("li");
+      li.textContent = `${r.file} · ${r.matches} étoiles (${r.method})`;
+      $("report").appendChild(li);
+    }
+    sendAdjust();
+  }
+}
+
+async function resetOrAuto(endpoint) {
+  const res = await fetch(endpoint, { method: "POST" });
+  const data = await res.json();
+  if (data.preview) showPreview(data.preview);
+  if (data.params) setSliders(data.params);
+}
+
+async function exportImage() {
+  const path = prompt("Chemin du fichier de sortie (.png = 16 bits, .jpg = 8 bits) :", "stacked.png");
+  if (!path) return;
+  const res = await fetch("/api/export", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ path }),
+  });
+  const data = await res.json();
+  if (data.ok) setStatus("Exporté : " + data.path);
+  if (data.error) setStatus(data.error, "error");
+}
+
+buildSliders();
+$("btn-stack").addEventListener("click", startStack);
+$("btn-auto").addEventListener("click", () => resetOrAuto("/api/auto"));
+$("btn-reset").addEventListener("click", () => resetOrAuto("/api/reset"));
+$("btn-export").addEventListener("click", exportImage);

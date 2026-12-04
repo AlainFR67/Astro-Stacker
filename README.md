@@ -1,0 +1,81 @@
+# 🔭 AstroStacker
+
+Application d'astrophotographie : **alignement, empilement et correction** de poses
+du ciel profond, avec interface web locale. Aucune IA générative : chaque pixel du
+résultat est calculé de façon déterministe à partir des poses originales.
+
+## Fonctionnement
+
+1. **Calibration** (optionnelle) — soustraction des darks, division par les flats.
+2. **Alignement** — détection des étoiles, appariement par invariants de triangles
+   (comme DeepSkyStacker / Siril), transformation affine robuste (RANSAC).
+   Repli sur corrélation de phase si moins de 3 étoiles.
+3. **Empilement** — moyenne avec rejet sigma (élimine satellites et pixels chauds).
+   Le signal utile s'additionne, le bruit ne croît qu'en √N : c'est ce qui fait
+   ressortir la nébulosité et les galaxies.
+4. **Correction automatique** — estimation du ciel de fond (médiane + MAD) et
+   étirement asinh calibré pour amener le fond à la luminosité cible.
+5. **Réglages manuels** — curseurs en direct : exposition, gamma, contraste,
+   ombres, hautes lumières, point noir, saturation, vibrance, température,
+   teinte, netteté.
+6. **Export** — PNG/TIFF 16 bits ou JPEG 8 bits, pleine résolution.
+
+## Installation
+
+```bash
+pip install -r requirements.txt
+```
+
+## Utilisation
+
+### Interface web (recommandée)
+
+```bash
+python -m astrostack serve
+```
+
+Ouvre http://127.0.0.1:5000 — indique le dossier de tes poses (lights), les
+dossiers darks/flats si tu en as, clique **Empiler**, puis ajuste les curseurs
+et exporte le résultat.
+
+### Ligne de commande
+
+```bash
+python -m astrostack stack ./lights -o resultat.png
+python -m astrostack stack ./lights -o resultat.png --darks ./darks --flats ./flats
+python -m astrostack stack ./lights -o lineaire.png --no-stretch   # image linéaire brute
+```
+
+## Conseils pratiques
+
+- Utilise des poses en **PNG ou TIFF** (16 bits si possible) ; le JPEG (8 bits,
+  compressé avec pertes) limite ce que l'empilement peut révéler.
+- 10 à 50 poses donnent déjà un gain de bruit visible (~√N).
+- L'application révèle ce qui est dans tes images : qualité du suivi, durée des
+  poses et ISO restent déterminants.
+- Formats FITS non pris en charge pour l'instant : convertis-les en TIFF
+  (par ex. avec Siril) avant empilement.
+
+## Tests
+
+```bash
+pip install pytest
+python -m pytest tests/ -v
+```
+
+Les tests vérifient sur des images synthétiques : récupération de la rotation/translation
+injectée, gain de SNR de l'empilement, rejet des satellites simulés, calibration de
+l'auto-étirement et déterminisme des réglages.
+
+## Structure
+
+```
+astrostack/
+  core.py     calibration, détection d'étoiles, alignement, empilement
+  adjust.py   étirement asinh auto + réglages manuels
+  io.py       lecture/écriture 8 et 16 bits
+  server.py   serveur web local (Flask)
+  __main__.py CLI
+web/          interface (HTML/CSS/JS)
+tests/        pipeline validé sur images synthétiques
+```

@@ -1,0 +1,162 @@
+"""Serveur web local : empilement + réglages en direct.
+
+Usage : python -m astrostack serve
+"""
+
+from __future__ import annotations
+
+import base64
+import threading
+import traceback
+from pathlib import Path
+
+import cv2
+import numpy as np
+from flask import Flask, jsonify, request, send_from_directory
+
+from . import io as image_io
+from .adjust import Params, apply_adjustments, auto_stretch
+from .core import stack_directory
+
+WEB_DIR = Path(__file__).resolve().parent.parent / "web"
+PREVIEW_MAX = 1400
+
+app = Flask(__name__, static_folder=None)
+
+_state = {
+    "linear": None,          # image empilée, avant étirement (float32 [0,1])
+    "stretched": None,       # après étirement asinh
+    "params": Params(),
+    "job": {"running": False, "pct": 0, "message": "", "error": None, "report": []},
+}
+_lock = threading.Lock()
+
+
+def _set_job(**kw):
+    with _lock:
+        _state["job"].update(kw)
+
+
+def _preview_jpeg(img: np.ndarray, quality: int = 88) -> str:
+    h, w = img.shape[:2]
+    scale = min(1.0, PREVIEW_MAX / max(h, w))
+    if scale < 1.0:
+        img = cv2.resize(img, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_AREA)
+    ok, buf = cv2.imencode(".jpg", (np.clip(img[:, :, ::-1], 0, 1) * 255.0).astype(np.uint8),
+                           [cv2.IMWRITE_JPEG_QUALITY, quality])
+    return "data:image/jpeg;base64," + base64.b64encode(buf.tobytes()).decode()
+
+
+def _run_stack(lights: str, darks: str | None, flats: str | None):
+    try:
+        def progress(pct, message=""):
+            _set_job(pct=int(pct), message=message)
+
+        linear, report = stack_directory(lights, darks, flats, progress=progress)
+        stretched = auto_stretch(linear, strength=1.0)
+        with _lock:
+            _state["linear"] = linear
+            _state["stretched"] = stretched
+            _state["params"] = Params()
+            _state["job"].update(running=False, pct=100, message="Terminé",
+                                 error=None, report=report)
+    except Exception as exc:  # noqa: BLE001
+        traceback.print_exc()
+        _set_job(running=False, pct=0, message="", error=str(exc))
+
+
+@app.get("/")
+def index():
+    return send_from_directory(WEB_DIR, "index.html")
+
+
+@app.get("/<path:filename>")
+def static_files(filename):
+    return send_from_directory(WEB_DIR, filename)
+
+
+@app.post("/api/stack")
+def api_stack():
+    data = request.get_json(force=True)
+    lights = data.get("lights", "").strip()
+    if not lights or not Path(lights).is_dir():
+        return jsonify(error="Dossier des poses (lights) introuvable"), 400
+    if _state["job"]["running"]:
+        return jsonify(error="Un empilement est déjà en cours"), 409
+    _set_job(running=True, pct=0, message="Démarrage...", error=None, report=[])
+    threading.Thread(target=_run_stack, args=(lights, data.get("darks"), data.get("flats")),
+                     daemon=True).start()
+    return jsonify(ok=True)
+
+
+@app.get("/api/status")
+def api_status():
+    with _lock:
+        return jsonify(_state["job"])
+
+
+@app.post("/api/adjust")
+def api_adjust():
+    if _state["stretched"] is None:
+        return jsonify(error="Aucune image empilée"), 400
+    p = Params.from_dict(request.get_json(force=True))
+    _state["params"] = p
+    return jsonify(preview=_preview_jpeg(apply_adjustments(_state["stretched"], p)))
+
+
+@app.post("/api/auto")
+def api_auto():
+    if _state["linear"] is None:
+        return jsonify(error="Aucune image empilée"), 400
+    stretched = auto_stretch(_state["linear"], strength=1.0)
+    _state["stretched"] = stretched
+    _state["params"] = Params()
+    return jsonify(preview=_preview_jpeg(stretched), params=_state["params"].to_dict())
+
+
+@app.post("/api/reset")
+def api_reset():
+    if _state["linear"] is None:
+        return jsonify(error="Aucune image empilée"), 400
+    _state["stretched"] = auto_stretch(_state["linear"], strength=1.0)
+    _state["params"] = Params()
+    return jsonify(preview=_preview_jpeg(_state["stretched"]), params=_state["params"].to_dict())
+
+
+@app.post("/api/stretch")
+def api_stretch():
+    if _state["linear"] is None:
+        return jsonify(error="Aucune image empilée"), 400
+    data = request.get_json(force=True)
+    strength = float(data.get("strength", 1.0))
+    _state["stretched"] = auto_stretch(_state["linear"], strength=strength)
+    _state["params"].stretch_strength = strength
+    return jsonify(preview=_preview_jpeg(_state["stretched"]))
+
+
+@app.post("/api/export")
+def api_export():
+    if _state["stretched"] is None:
+        return jsonify(error="Aucune image empilée"), 400
+    data = request.get_json(force=True)
+    out_path = Path(data.get("path", "")).expanduser()
+    if not out_path.name:
+        return jsonify(error="Chemin de sortie manquant"), 400
+    fmt = out_path.suffix.lower() or ".png"
+    p = _state["params"]
+    full = apply_adjustments(_state["stretched"], p)
+    if fmt in (".tif", ".tiff"):
+        full_16 = (np.clip(full, 0, 1) * 65535).round().astype(np.uint16)
+        cv2.imwrite(str(out_path), full_16[:, :, ::-1])
+    else:
+        image_io.save_image(out_path, full)
+    return jsonify(ok=True, path=str(out_path))
+
+
+def main() -> None:
+    print("AstroStack : http://127.0.0.1:5000  (Ctrl+C pour arrêter)")
+    app.run(host="127.0.0.1", port=5000, debug=False)
+
+
+if __name__ == "__main__":
+    main()

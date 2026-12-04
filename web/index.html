@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AstroStacker</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>🔭 AstroStacker</h1>
+  <span id="status" class="status">Prêt</span>
+</header>
+
+<main>
+  <aside>
+    <section>
+      <h2>1 · Empilement</h2>
+      <label>Dossier des poses (lights)
+        <input type="text" id="lights" placeholder="/chemin/vers/lights">
+      </label>
+      <label>Darks <em>(optionnel)</em>
+        <input type="text" id="darks" placeholder="/chemin/vers/darks">
+      </label>
+      <label>Flats <em>(optionnel)</em>
+        <input type="text" id="flats" placeholder="/chemin/vers/flats">
+      </label>
+      <button id="btn-stack" class="primary">Empiler</button>
+      <div class="progress"><div id="progress-bar"></div></div>
+      <p id="job-message" class="hint"></p>
+      <ul id="report" class="report"></ul>
+    </section>
+
+    <section id="adjust-panel" class="disabled">
+      <h2>2 · Réglages</h2>
+      <div class="actions">
+        <button id="btn-auto">Auto</button>
+        <button id="btn-reset">Réinitialiser</button>
+      </div>
+      <div id="sliders"></div>
+      <button id="btn-export" class="primary">Exporter…</button>
+    </section>
+  </aside>
+
+  <div id="viewer">
+    <img id="preview" alt="Aperçu">
+    <p id="viewer-hint">Chargez un dossier de poses puis lancez l'empilement.</p>
+  </div>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>
