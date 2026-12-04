@@ -26,6 +26,24 @@ résultat est calculé de façon déterministe à partir des poses originales.
 pip install -r requirements.txt
 ```
 
+### Sur Android (Termux)
+
+```bash
+pkg update
+pkg install python git opencv-python python-numpy python-scipy
+pip install flask
+termux-setup-storage        # autorise l'accès à la galerie
+termux-wake-lock            # évite la mise en veille pendant l'empilement
+git clone https://github.com/AlainFR67/Astro-Stacker.git
+cd Astro-Stacker
+python -m astrostack serve
+```
+
+Ouvre ensuite **http://127.0.0.1:5001** dans le navigateur du téléphone. Les photos
+du téléphone sont accessibles sous `/storage/emulated/0/DCIM/…`. Les photos
+téléphone sont en JPEG 8 bits : ça fonctionne, mais un import en TIFF/PNG 16 bits
+donne de meilleurs résultats.
+
 ## Utilisation
 
 ### Interface web (recommandée)
