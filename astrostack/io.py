@@ -82,10 +82,14 @@ def _load_raw(path: Path) -> np.ndarray:
                 [exe, "-T", "-4", "-o", "0", str(work)],
                 capture_output=True, text=True,
             )
-            out = work.with_suffix(".tiff")
+            # dcraw ajoute ".tiff" à la fin du nom au lieu de remplacer l'extension
+            out = Path(str(work) + ".tiff")
+            if not out.exists():
+                out = work.with_suffix(".tiff")
             data = cv2.imread(str(out), cv2.IMREAD_UNCHANGED) if out.exists() else None
         if result.returncode != 0 or data is None:
-            raise IOError(f"Décodage RAW impossible pour {path.name} : {result.stderr.strip()[:200]}")
+            detail = result.stderr.strip() or result.stdout.strip() or f"code {result.returncode}"
+            raise IOError(f"Décodage RAW impossible pour {path.name} : {detail[:200]}")
         if data.ndim == 2:
             data = np.stack([data] * 3, axis=-1)
         arr = data.astype(np.float32)
