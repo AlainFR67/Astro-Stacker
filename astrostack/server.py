@@ -23,6 +23,7 @@ from .io import list_images
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 PREVIEW_MAX = 1400
+ADJUST_PREVIEW_MAX = 900
 
 app = Flask(__name__, static_folder=None)
 
@@ -39,6 +40,7 @@ logging.getLogger("werkzeug").addFilter(_QuietPolling())
 _state = {
     "linear": None,          # image empilée, avant étirement (float32 [0,1])
     "stretched": None,       # après étirement asinh
+    "small": None,           # copie réduite de stretched, pour l'aperçu des réglages
     "params": Params(),
     "job": {"running": False, "pct": 0, "message": "", "error": None, "report": [],
             "updated_at": None, "phase_started": None},
@@ -57,11 +59,22 @@ def _set_solve(**kw):
         _state["solve"].update(kw)
 
 
-def _preview_jpeg(img: np.ndarray, quality: int = 88) -> str:
+def _downscale(img: np.ndarray, max_side: int) -> np.ndarray:
     h, w = img.shape[:2]
-    scale = min(1.0, PREVIEW_MAX / max(h, w))
+    scale = min(1.0, max_side / max(h, w))
     if scale < 1.0:
-        img = cv2.resize(img, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_AREA)
+        img = cv2.resize(img, (int(round(w * scale)), int(round(h * scale))),
+                         interpolation=cv2.INTER_AREA)
+    return img
+
+
+def _refresh_small():
+    with _lock:
+        _state["small"] = _downscale(_state["stretched"], ADJUST_PREVIEW_MAX)
+
+
+def _preview_jpeg(img: np.ndarray, quality: int = 88, max_side: int = PREVIEW_MAX) -> str:
+    img = _downscale(img, max_side)
     ok, buf = cv2.imencode(".jpg", (np.clip(img[:, :, ::-1], 0, 1) * 255.0).astype(np.uint8),
                            [cv2.IMWRITE_JPEG_QUALITY, quality])
     return "data:image/jpeg;base64," + base64.b64encode(buf.tobytes()).decode()
@@ -83,6 +96,7 @@ def _run_stack(lights: str, darks: str | None, flats: str | None):
         with _lock:
             _state["linear"] = linear
             _state["stretched"] = stretched
+            _state["small"] = _downscale(stretched, ADJUST_PREVIEW_MAX)
             _state["params"] = Params()
             _state["job"].update(running=False, pct=100, message="Terminé",
                                  error=None, report=report)
@@ -163,7 +177,10 @@ def api_adjust():
         return jsonify(error="Aucune image empilée"), 400
     p = Params.from_dict(request.get_json(force=True))
     _state["params"] = p
-    return jsonify(preview=_preview_jpeg(apply_adjustments(_state["stretched"], p)))
+    small = _state["small"]
+    if small is None:
+        small = _downscale(_state["stretched"], ADJUST_PREVIEW_MAX)
+    return jsonify(preview=_preview_jpeg(apply_adjustments(small, p), quality=82))
 
 
 @app.post("/api/auto")
@@ -172,6 +189,7 @@ def api_auto():
         return jsonify(error="Aucune image empilée"), 400
     stretched = auto_stretch(_state["linear"], strength=1.0)
     _state["stretched"] = stretched
+    _refresh_small()
     _state["params"] = Params()
     return jsonify(preview=_preview_jpeg(stretched), params=_state["params"].to_dict())
 
@@ -181,6 +199,7 @@ def api_reset():
     if _state["linear"] is None:
         return jsonify(error="Aucune image empilée"), 400
     _state["stretched"] = auto_stretch(_state["linear"], strength=1.0)
+    _refresh_small()
     _state["params"] = Params()
     return jsonify(preview=_preview_jpeg(_state["stretched"]), params=_state["params"].to_dict())
 
@@ -192,6 +211,7 @@ def api_stretch():
     data = request.get_json(force=True)
     strength = float(data.get("strength", 1.0))
     _state["stretched"] = auto_stretch(_state["linear"], strength=strength)
+    _refresh_small()
     _state["params"].stretch_strength = strength
     return jsonify(preview=_preview_jpeg(_state["stretched"]))
 

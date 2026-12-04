@@ -78,10 +78,13 @@ function setSliders(values) {
 
 function scheduleAdjust() {
   clearTimeout(adjustTimer);
-  adjustTimer = setTimeout(sendAdjust, 150);
+  adjustTimer = setTimeout(sendAdjust, 80);
 }
 
+let adjustSeq = 0;
+
 async function sendAdjust() {
+  const seq = ++adjustSeq;
   try {
     const res = await fetch("/api/adjust", {
       method: "POST",
@@ -89,10 +92,11 @@ async function sendAdjust() {
       body: JSON.stringify(params),
     });
     const data = await res.json();
+    if (seq !== adjustSeq) return;
     if (data.preview) showPreview(data.preview);
     if (data.error) setStatus(data.error, "error");
   } catch (e) {
-    setStatus("Serveur injoignable", "error");
+    if (seq === adjustSeq) setStatus("Serveur injoignable", "error");
   }
 }
 
