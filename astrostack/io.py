@@ -6,6 +6,7 @@ qui écrête silencieusement les valeurs > 255 lors des conversions.
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import tempfile
@@ -73,7 +74,7 @@ def _load_raw(path: Path) -> np.ndarray:
             )
         return rgb.astype(np.float32) / 65535.0
 
-    exe = shutil.which("dcraw_emu") or shutil.which("dcraw")
+    exe = os.environ.get("ASTROSTACK_DCRAW") or shutil.which("dcraw_emu") or shutil.which("dcraw")
     if exe:
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp) / path.name
