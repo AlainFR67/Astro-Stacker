@@ -37,8 +37,14 @@ function renderJobMessage() {
       text += " · sur cette étape : " + formatElapsed(now - currentJob.phase_started);
     }
     if (currentJob.updated_at && now - currentJob.updated_at > 180) {
+      let hint = "un long calcul reste possible";
+      if (window.ASTRO_MOBILE) {
+        hint += " — gardez l'app ouverte, l'écran peut s'éteindre sans risque";
+      } else {
+        hint += " — vérifie le terminal";
+      }
       text += " ⚠ aucun progrès depuis " + formatElapsed(now - currentJob.updated_at)
-            + " (un long calcul reste possible — vérifie le terminal)";
+            + " (" + hint + ")";
     }
   }
   $("job-message").textContent = text;

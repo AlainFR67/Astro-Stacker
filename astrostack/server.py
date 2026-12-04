@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import base64
 import logging
+import os
 import threading
 import time
 import traceback
@@ -118,7 +119,8 @@ def _run_stack(lights: str, darks: str | None, flats: str | None):
 @app.get("/")
 def index():
     html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
-    return html.replace("{{VERSION}}", __version__)
+    mobile = "true" if os.environ.get("ASTROSTACK_MOBILE") else "false"
+    return html.replace("{{VERSION}}", __version__).replace("{{MOBILE}}", mobile)
 
 
 @app.get("/<path:filename>")
@@ -266,6 +268,7 @@ def _run_solve(api_key: str):
 
         _set_solve(message="Préparation de l'image…")
         import tempfile
+        Path(tempfile.gettempdir()).mkdir(parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile(suffix=".jpg", delete=False) as fh:
             preview_path = fh.name
         image_io.save_image(preview_path, _state["stretched"])

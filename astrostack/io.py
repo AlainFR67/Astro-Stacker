@@ -78,6 +78,7 @@ def _read_ppm(path: Path) -> np.ndarray | None:
 
 def _decode_with_dcraw(exe: str, path: Path) -> tuple[np.ndarray | None, str]:
     """Décode via dcraw : TIFF (lu par OpenCV) puis repli PPM brut. Retourne (image, diagnostic)."""
+    Path(tempfile.gettempdir()).mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         work = tmp / path.name
