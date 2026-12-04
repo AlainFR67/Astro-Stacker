@@ -163,6 +163,19 @@ def api_browse():
                    entries=entries)
 
 
+@app.get("/api/count")
+def api_count():
+    raw = request.args.get("path", "").strip()
+    path = Path(raw).expanduser().resolve() if raw else None
+    if not path or not path.is_dir():
+        return jsonify(error="Dossier introuvable"), 400
+    try:
+        count = len(list_images(path))
+    except OSError:
+        count = 0
+    return jsonify(count=count)
+
+
 @app.post("/api/stack")
 def api_stack():
     data = request.get_json(force=True)

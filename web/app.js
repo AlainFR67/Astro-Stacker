@@ -256,8 +256,23 @@ function selectFolder() {
   }
 }
 
+function updateLightsLabel(path) {
+  fetch("/api/count?path=" + encodeURIComponent(path))
+    .then((r) => r.json())
+    .then((d) => {
+      if (d.error) return;
+      $("lights-label").textContent = d.count > 0
+        ? "Dossier des poses (" + d.count + " light" + (d.count > 1 ? "s" : "") + ")"
+        : "Dossier des poses (lights)";
+    })
+    .catch(() => {});
+}
+
 document.querySelectorAll("button.browse").forEach((btn) =>
-  btn.addEventListener("click", () => openBrowser((p) => { $(btn.dataset.target).value = p; }))
+  btn.addEventListener("click", () => openBrowser((p) => {
+    $(btn.dataset.target).value = p;
+    if (btn.dataset.target === "lights") updateLightsLabel(p);
+  }))
 );
 $("browser-close").addEventListener("click", () => $("browser").classList.add("hidden"));
 $("browser-up").addEventListener("click", () => loadBrowse(browseParent || ""));
