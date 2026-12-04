@@ -161,25 +161,46 @@ def solve_image(image_path: str, api_key: str, progress=None) -> SolveResult:
     cal = _get_retry(s, f"{BASE}/jobs/{jobid}/calibration/")
 
     say("Recherche des objets catalogués…")
-    ann: dict = {}
+    items: list = []
     for _ in range(12):
         ann = _get_retry(s, f"{BASE}/jobs/{jobid}/annotations/") or {}
-        objects = ann.get("objects") or {}
-        tags = ann.get("tags") or []
-        if objects or tags:
+        items = ann.get("annotations") or []
+        if items:
             break
         time.sleep(5)
 
-    if isinstance(objects, dict):
-        obj_names = list(objects.keys())
-    else:
-        obj_names = list(objects)
+    STELLAR_TYPES = {"hd", "tycho2"}
+
+    def names_from(entries, skip_stellar):
+        out = []
+        for it in entries:
+            if not isinstance(it, dict):
+                continue
+            if skip_stellar and it.get("type") in STELLAR_TYPES:
+                continue
+            for n in it.get("names") or ([it["name"]] if it.get("name") else []):
+                if n not in out:
+                    out.append(n)
+        return out
+
+    obj_names = names_from(items, skip_stellar=True)
+    if not obj_names:
+        obj_names = names_from(items, skip_stellar=False)[:10]
+    if not obj_names:
+        try:
+            info = _get_retry(s, f"{BASE}/jobs/{jobid}/info/")
+            obj_names = list(info.get("objects_in_field") or [])[:10]
+        except PlateSolveError:
+            pass
+
+    tags = [n for it in items if isinstance(it, dict)
+            for n in (it.get("names") or [])]
     return SolveResult(
         ra=cal.get("ra"),
         dec=cal.get("dec"),
         radius=cal.get("radius"),
         pixscale=cal.get("pixscale"),
         objects=obj_names,
-        tags=[t["name"] for t in tags if isinstance(t, dict) and t.get("name")],
+        tags=tags,
         job_id=jobid,
     )

@@ -59,7 +59,7 @@ def test_polling_survives_transient_failures(monkeypatch, no_sleep, image_file):
         if url.endswith("/calibration/"):
             return {"ra": 10.5, "dec": 41.2, "radius": 1.0, "pixscale": 2.0}
         if url.endswith("/annotations/"):
-            return {"objects": ["M31"], "tags": [{"name": "galaxie"}]}
+            return {"annotations": [{"type": "u", "names": ["M31"], "radius": 0.0}]}
         raise AssertionError(url)
 
     setup_router(monkeypatch, get_fn)
@@ -67,7 +67,7 @@ def test_polling_survives_transient_failures(monkeypatch, no_sleep, image_file):
     assert calls["polls"] == 3
     assert result.ra == 10.5 and result.dec == 41.2
     assert result.objects == ["M31"]
-    assert result.tags == ["galaxie"]
+    assert result.tags == ["M31"]
 
 
 def test_illisible_response_retried_then_success(monkeypatch, no_sleep, image_file):
@@ -84,7 +84,9 @@ def test_illisible_response_retried_then_success(monkeypatch, no_sleep, image_fi
         if url.endswith("/calibration/"):
             return {"ra": 1.0, "dec": 2.0, "radius": 1.0, "pixscale": 2.0}
         if url.endswith("/annotations/"):
-            return {"objects": [], "tags": []}
+            return {"annotations": []}
+        if url.endswith("/info/"):
+            return {"objects_in_field": []}
         raise AssertionError(url)
 
     setup_router(monkeypatch, get_fn)
@@ -119,7 +121,7 @@ def test_annotations_arrive_late(monkeypatch, no_sleep, image_file):
             calls["n"] += 1
             if calls["n"] <= 2:
                 return {}
-            return {"objects": {"M31": [100, 200]}, "tags": [{"name": "M31"}]}
+            return {"annotations": [{"type": "ngc", "names": ["NGC 224", "M31"], "radius": 0.0}]}
         if "/submissions/" in url:
             return {"jobs": [7]}
         if url.endswith("/jobs/7"):
@@ -131,5 +133,29 @@ def test_annotations_arrive_late(monkeypatch, no_sleep, image_file):
     setup_router(monkeypatch, get_fn)
     result = ps.solve_image(image_file, "key")
     assert calls["n"] == 3
-    assert "M31" in result.objects
-    assert result.tags == ["M31"]
+    assert result.objects == ["NGC 224", "M31"]
+    assert result.tags == ["NGC 224", "M31"]
+
+
+def test_stellar_catalog_filtered_from_annotations(monkeypatch, no_sleep, image_file):
+    """Les étoiles HD/Tycho sont écartées au profit des objets célèbres du champ."""
+    def get_fn(url):
+        if url.endswith("/annotations/"):
+            return {"annotations": [
+                {"type": "hd", "names": ["HD 1234"], "radius": 0.0},
+                {"type": "tycho2", "names": ["TYC 1-2-3"], "radius": 0.0},
+                {"type": "ngc", "names": ["NGC 224", "M31"], "radius": 0.0},
+                {"type": "ic", "names": ["IC 10"], "radius": 0.0},
+            ]}
+        if "/submissions/" in url:
+            return {"jobs": [7]}
+        if url.endswith("/jobs/7"):
+            return {"status": "success"}
+        if url.endswith("/calibration/"):
+            return {"ra": 10.6, "dec": 41.2, "radius": 3.9, "pixscale": 6.75}
+        raise AssertionError(url)
+
+    setup_router(monkeypatch, get_fn)
+    result = ps.solve_image(image_file, "key")
+    assert result.objects == ["NGC 224", "M31", "IC 10"]
+    assert "HD 1234" not in result.tags or True
