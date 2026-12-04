@@ -86,7 +86,18 @@ button.primary:hover { background: #388bfd; }
   height: 100%;
   width: 0;
   background: var(--accent);
+  background-image: linear-gradient(
+    45deg, rgba(255, 255, 255, 0.22) 25%, transparent 25%,
+    transparent 50%, rgba(255, 255, 255, 0.22) 50%,
+    rgba(255, 255, 255, 0.22) 75%, transparent 75%, transparent
+  );
+  background-size: 18px 18px;
   transition: width 0.3s;
+}
+#progress-bar.active { animation: slide-stripes 0.8s linear infinite; }
+@keyframes slide-stripes {
+  from { background-position: 0 0; }
+  to { background-position: 18px 0; }
 }
 
 .hint { color: var(--muted); font-size: 12px; min-height: 18px; margin: 8px 0; }

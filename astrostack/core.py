@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import itertools
 import tempfile
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -206,6 +207,16 @@ class Stacker:
             pass
 
 
+def _fmt_duration(seconds: float) -> str:
+    seconds = int(max(seconds, 0))
+    if seconds < 90:
+        return f"~{seconds} s"
+    minutes = seconds // 60
+    if minutes < 90:
+        return f"~{minutes} min"
+    return f"~{minutes // 60} h {minutes % 60:02d}"
+
+
 def stack_directory(
     lights_dir: str | Path,
     darks_dir: str | Path | None = None,
@@ -223,6 +234,15 @@ def stack_directory(
     dark = master_dark(darks_dir) if darks_dir else None
     flat = master_flat(flats_dir) if flats_dir else None
 
+    t0 = time.monotonic()
+
+    def _eta(done_poses: int) -> str:
+        if done_poses < 1:
+            return ""
+        avg = (time.monotonic() - t0) / done_poses
+        remaining = (len(paths) - done_poses) * avg
+        return f" · {_fmt_duration(remaining)} restantes"
+
     first = load_image(paths[0])
     if dark is not None or flat is not None:
         first = calibrate(first, dark, flat)
@@ -236,13 +256,19 @@ def stack_directory(
                        "stars_mov": res.n_stars_mov, "matches": res.n_matches,
                        "method": res.method})
         if progress:
-            progress(pct, f"Pose {i + 1}/{len(paths)} : {res.n_matches} étoiles appariées ({res.method})")
+            progress(pct, f"Pose {i + 1}/{len(paths)} : {res.n_matches} étoiles appariées ({res.method}){_eta(i + 1)}")
 
     res = AlignResult(np.eye(2, 3, dtype=np.float64), 0, 0, 0, "identity")
     stacker.set_frame(0, first)
-    _report(0, 0, res)
+    if progress:
+        progress(0, f"Pose 1/{len(paths)} : image de référence (les suivantes seront alignées dessus)")
+    report.append({"file": Path(paths[0]).name, "stars_ref": 0,
+                   "stars_mov": 0, "matches": 0, "method": "référence"})
 
     for i, p in enumerate(paths[1:], start=1):
+        if progress:
+            progress(int(90 * i / len(paths)),
+                     f"Pose {i + 1}/{len(paths)} : décodage et analyse…{_eta(i)}")
         mov = calibrate(load_image(p), dark, flat)
         mov = np.clip(mov, 0.0, 1.0)
         mov_gray = cv2.cvtColor(mov, cv2.COLOR_RGB2GRAY)
@@ -256,6 +282,9 @@ def stack_directory(
         _report(i, int(90 * (i + 1) / len(paths)), res)
 
     stacker.flush()
-    stacked = stacker.stack(progress=lambda pct: progress(pct, "Empilement...") if progress else None)
+    stacked = stacker.stack(
+        progress=lambda pct: progress(90 + int(pct * 0.10), f"Empilement final : {pct} %")
+        if progress else None,
+    )
     stacked = np.clip(stacked, 0.0, 1.0)
     return stacked, report

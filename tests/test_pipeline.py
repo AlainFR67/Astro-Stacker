@@ -111,7 +111,7 @@ def test_stacking_improves_snr():
         stacked, report = stack_directory(lights)
 
         assert len(report) == N_FRAMES
-        assert all(r["method"] in ("triangles", "phase", "identity") for r in report)
+        assert all(r["method"] in ("triangles", "phase", "identity", "référence") for r in report)
 
         snr_before = galaxy_snr(single)
         snr_after = galaxy_snr(stacked)

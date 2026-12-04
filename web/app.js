@@ -18,6 +18,30 @@ const $ = (id) => document.getElementById(id);
 const params = {};
 let pollTimer = null;
 let adjustTimer = null;
+let currentJob = null;
+
+function formatElapsed(sec) {
+  sec = Math.max(0, Math.floor(sec));
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return m > 0 ? m + " min " + String(s).padStart(2, "0") : s + " s";
+}
+
+function renderJobMessage() {
+  if (!currentJob) return;
+  let text = currentJob.message || "";
+  if (currentJob.running) {
+    const now = Date.now() / 1000;
+    if (currentJob.phase_started) {
+      text += " · sur cette étape : " + formatElapsed(now - currentJob.phase_started);
+    }
+    if (currentJob.updated_at && now - currentJob.updated_at > 180) {
+      text += " ⚠ aucun progrès depuis " + formatElapsed(now - currentJob.updated_at)
+            + " (un long calcul reste possible — vérifie le terminal)";
+    }
+  }
+  $("job-message").textContent = text;
+}
+setInterval(renderJobMessage, 1000);
 
 function setStatus(text, cls) {
   const el = $("status");
@@ -104,8 +128,10 @@ async function startStack() {
 async function pollStatus() {
   const res = await fetch("/api/status");
   const job = await res.json();
+  currentJob = job;
   $("progress-bar").style.width = job.pct + "%";
-  $("job-message").textContent = job.message || "";
+  $("progress-bar").classList.toggle("active", !!job.running);
+  renderJobMessage();
   if (job.error) {
     clearInterval(pollTimer);
     $("btn-stack").disabled = false;

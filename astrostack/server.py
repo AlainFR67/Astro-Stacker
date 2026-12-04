@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import base64
 import threading
+import time
 import traceback
 from pathlib import Path
 
@@ -28,7 +29,8 @@ _state = {
     "linear": None,          # image empilée, avant étirement (float32 [0,1])
     "stretched": None,       # après étirement asinh
     "params": Params(),
-    "job": {"running": False, "pct": 0, "message": "", "error": None, "report": []},
+    "job": {"running": False, "pct": 0, "message": "", "error": None, "report": [],
+            "updated_at": None, "phase_started": None},
 }
 _lock = threading.Lock()
 
@@ -50,8 +52,14 @@ def _preview_jpeg(img: np.ndarray, quality: int = 88) -> str:
 
 def _run_stack(lights: str, darks: str | None, flats: str | None):
     try:
+        last_message = {"text": None}
+
         def progress(pct, message=""):
-            _set_job(pct=int(pct), message=message)
+            now = time.time()
+            new_phase = message != last_message["text"]
+            last_message["text"] = message
+            _set_job(pct=int(pct), message=message, updated_at=now,
+                     phase_started=now if new_phase else _state["job"].get("phase_started"))
 
         linear, report = stack_directory(lights, darks, flats, progress=progress)
         stretched = auto_stretch(linear, strength=1.0)
@@ -119,7 +127,8 @@ def api_stack():
         return jsonify(error="Dossier des poses (lights) introuvable"), 400
     if _state["job"]["running"]:
         return jsonify(error="Un empilement est déjà en cours"), 409
-    _set_job(running=True, pct=0, message="Démarrage...", error=None, report=[])
+    _set_job(running=True, pct=0, message="Démarrage...", error=None, report=[],
+             updated_at=time.time(), phase_started=time.time())
     threading.Thread(target=_run_stack, args=(lights, data.get("darks"), data.get("flats")),
                      daemon=True).start()
     return jsonify(ok=True)
