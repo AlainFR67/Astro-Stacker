@@ -17,13 +17,22 @@
     <section>
       <h2>1 · Empilement</h2>
       <label>Dossier des poses (lights)
-        <input type="text" id="lights" placeholder="/chemin/vers/lights">
+        <div class="path-row">
+          <input type="text" id="lights" placeholder="/storage/emulated/0/DCIM/…">
+          <button type="button" class="browse" data-target="lights">…</button>
+        </div>
       </label>
       <label>Darks <em>(optionnel)</em>
-        <input type="text" id="darks" placeholder="/chemin/vers/darks">
+        <div class="path-row">
+          <input type="text" id="darks" placeholder="/storage/emulated/0/darks">
+          <button type="button" class="browse" data-target="darks">…</button>
+        </div>
       </label>
       <label>Flats <em>(optionnel)</em>
-        <input type="text" id="flats" placeholder="/chemin/vers/flats">
+        <div class="path-row">
+          <input type="text" id="flats" placeholder="/storage/emulated/0/flats">
+          <button type="button" class="browse" data-target="flats">…</button>
+        </div>
       </label>
       <button id="btn-stack" class="primary">Empiler</button>
       <div class="progress"><div id="progress-bar"></div></div>
@@ -47,6 +56,20 @@
     <p id="viewer-hint">Chargez un dossier de poses puis lancez l'empilement.</p>
   </div>
 </main>
+
+<div id="browser" class="modal hidden">
+  <div class="modal-box">
+    <div class="modal-head">
+      <span id="browser-path" class="browser-path"></span>
+      <button id="browser-close">✕</button>
+    </div>
+    <div id="browser-list"></div>
+    <div class="modal-foot">
+      <button id="browser-up">⬆ Dossier parent</button>
+      <button id="browser-select" class="primary">Choisir ce dossier</button>
+    </div>
+  </div>
+</div>
 
 <script src="app.js"></script>
 </body>

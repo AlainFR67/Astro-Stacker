@@ -151,3 +151,51 @@ $("btn-stack").addEventListener("click", startStack);
 $("btn-auto").addEventListener("click", () => resetOrAuto("/api/auto"));
 $("btn-reset").addEventListener("click", () => resetOrAuto("/api/reset"));
 $("btn-export").addEventListener("click", exportImage);
+
+let browseTarget = null;
+let browsePath = null;
+let browseParent = null;
+
+async function loadBrowse(path) {
+  const res = await fetch("/api/browse?path=" + encodeURIComponent(path || ""));
+  const data = await res.json();
+  if (data.error) { setStatus(data.error, "error"); return; }
+  browsePath = data.path;
+  browseParent = data.parent;
+  $("browser-path").textContent = data.path;
+  const list = $("browser-list");
+  list.innerHTML = "";
+  if (!data.entries.length) {
+    const empty = document.createElement("div");
+    empty.className = "browser-empty";
+    empty.textContent = "Aucun sous-dossier";
+    list.appendChild(empty);
+  }
+  for (const e of data.entries) {
+    const div = document.createElement("div");
+    div.className = "browser-entry";
+    div.textContent = "📁 " + e.name + (e.images ? "   · " + e.images + " image" + (e.images > 1 ? "s" : "") : "");
+    div.addEventListener("click", () => loadBrowse(e.path));
+    list.appendChild(div);
+  }
+}
+
+async function openBrowser(target) {
+  browseTarget = target;
+  $("browser").classList.remove("hidden");
+  await loadBrowse("");
+}
+
+function selectFolder() {
+  if (browsePath && browseTarget) {
+    $(browseTarget).value = browsePath;
+    $("browser").classList.add("hidden");
+  }
+}
+
+document.querySelectorAll("button.browse").forEach((btn) =>
+  btn.addEventListener("click", () => openBrowser(btn.dataset.target))
+);
+$("browser-close").addEventListener("click", () => $("browser").classList.add("hidden"));
+$("browser-up").addEventListener("click", () => loadBrowse(browseParent || ""));
+$("browser-select").addEventListener("click", selectFolder);

@@ -17,6 +17,7 @@ from flask import Flask, jsonify, request, send_from_directory
 from . import io as image_io
 from .adjust import Params, apply_adjustments, auto_stretch
 from .core import stack_directory
+from .io import list_images
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 PREVIEW_MAX = 1400
@@ -73,6 +74,41 @@ def index():
 @app.get("/<path:filename>")
 def static_files(filename):
     return send_from_directory(WEB_DIR, filename)
+
+
+def _browse_root() -> Path:
+    for candidate in ("/storage/emulated/0", "/sdcard", str(Path.home())):
+        p = Path(candidate)
+        if p.is_dir():
+            return p
+    return Path("/")
+
+
+@app.get("/api/browse")
+def api_browse():
+    raw = request.args.get("path", "").strip()
+    if raw:
+        path = Path(raw).expanduser().resolve()
+    else:
+        path = _browse_root()
+    if not path.is_dir():
+        return jsonify(error="Dossier introuvable"), 400
+    entries = []
+    try:
+        children = sorted(path.iterdir(), key=lambda c: c.name.lower())
+    except PermissionError:
+        return jsonify(error="Accès refusé à ce dossier"), 403
+    for child in children:
+        if child.name.startswith(".") or not child.is_dir():
+            continue
+        try:
+            n_images = len(list_images(child))
+        except OSError:
+            n_images = 0
+        entries.append({"name": child.name, "path": str(child), "images": n_images})
+    return jsonify(path=str(path),
+                   parent=str(path.parent) if path.parent != path else None,
+                   entries=entries)
 
 
 @app.post("/api/stack")
