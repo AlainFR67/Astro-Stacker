@@ -78,6 +78,20 @@ python -m astrostack stack ./lights -o lineaire.png --no-stretch   # image liné
 - Formats FITS non pris en charge pour l'instant : convertis-les en TIFF
   (par ex. avec Siril) avant empilement.
 
+## Dépannage
+
+- **« Site inaccessible » sur 127.0.0.1:5001** → le serveur n'est pas lancé, ou la
+  session Termux a été fermée. Relance `python -m astrostack serve` dans le
+  dossier du dépôt et regarde ce qui s'affiche.
+- **« ERREUR : le port 5001 est déjà occupé »** → une autre application tourne
+  déjà sur ce port. Essayez `python -m astrostack serve --port 5002`.
+- **`ModuleNotFoundError: No module named 'cv2'`** (ou numpy/scipy) → sur Termux,
+  installe-les via `pkg install opencv-python python-numpy python-scipy`
+  (pas avec pip, qui n'a pas de paquets Android) et `pip install flask`.
+- **Vérification rapide des dépendances** : `python -c "import cv2, numpy, scipy, flask; print('OK')"`.
+- **Page blanche ou sans style** → lance bien la commande depuis la racine du
+  dépôt (le dossier qui contient `web/`).
+
 ## Tests
 
 ```bash

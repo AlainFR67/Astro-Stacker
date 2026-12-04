@@ -155,7 +155,17 @@ def api_export():
 
 def main(port: int = 5001) -> None:
     print(f"AstroStack : http://127.0.0.1:{port}  (Ctrl+C pour arrêter)")
-    app.run(host="127.0.0.1", port=port, debug=False)
+    try:
+        app.run(host="127.0.0.1", port=port, debug=False)
+    except OSError as exc:
+        import errno
+
+        if exc.errno == errno.EADDRINUSE:
+            print(f"\nERREUR : le port {port} est déjà occupé (Video2audio ou une")
+            print("autre session d'AstroStack tourne peut-être déjà). Essayez :")
+            print(f"  python -m astrostack serve --port {port + 1}")
+            raise SystemExit(1)
+        raise
 
 
 if __name__ == "__main__":
